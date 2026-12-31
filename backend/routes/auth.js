@@ -440,12 +440,17 @@ router.post("/login", async (req, res) => {
     const cleanDeviceName = rawDeviceName ? String(rawDeviceName).trim().slice(0, 150) : "POS Device";
     const isForceTakeover = forceTakeover === true || forceTakeover === "true" || forceTakeover === 1;
 
-    // 1. If company code is omitted (e.g. from Kiosk customer login), fallback to default database or lookup
+    // 1. If company code is omitted (e.g. from QR Order / Takeaway QR / Kiosk customer login),
+    // fallback to DEFAULT_COMPANY_CODE or the configured default DB_NAME
+    let fallbackDbName = null;
     if (!companyCode || !String(companyCode).trim()) {
-      if (!process.env.DEFAULT_COMPANY_CODE) {
+      if (process.env.DEFAULT_COMPANY_CODE && process.env.DEFAULT_COMPANY_CODE.trim()) {
+        companyCode = process.env.DEFAULT_COMPANY_CODE.trim();
+      } else if (process.env.DB_NAME && process.env.DB_NAME.trim()) {
+        fallbackDbName = process.env.DB_NAME.trim();
+      } else {
         return res.status(400).json({ success: false, message: "Company Code is required." });
       }
-      companyCode = process.env.DEFAULT_COMPANY_CODE.trim();
     }
 
     // 2. Validate empty credentials
@@ -456,12 +461,31 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    // 3. Validate company code against static staging mapping
+    // 3. Validate company code against branch mapping (or use fallback default DB)
     let branchMapping = null;
-    try {
-      branchMapping = await lookupBranchDatabase(companyCode);
-    } catch (e) {
-      console.error("[AUTH] Error looking up company code:", e.message);
+    if (companyCode) {
+      try {
+        branchMapping = await lookupBranchDatabase(companyCode);
+      } catch (e) {
+        console.error("[AUTH] Error looking up company code:", e.message);
+      }
+    } else if (fallbackDbName) {
+      try {
+        const branchList = await getBranchDatabaseList();
+        const match = branchList.find(
+          (b) => String(b.databaseName || "").trim().toUpperCase() === fallbackDbName.toUpperCase()
+        );
+        if (match) {
+          branchMapping = match;
+          companyCode = match.branchCode;
+        }
+      } catch (e) {
+        console.error("[AUTH] Error matching default DB_NAME in branch list:", e.message);
+      }
+      if (!branchMapping) {
+        branchMapping = { branchCode: fallbackDbName, databaseName: fallbackDbName };
+        companyCode = fallbackDbName;
+      }
     }
 
     if (!branchMapping || !branchMapping.databaseName) {
