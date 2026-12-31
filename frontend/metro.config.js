@@ -38,9 +38,17 @@ config.resolver.unstable_enablePackageExports = false;
 
 config.resolver.resolverMainFields = ['react-native', 'browser', 'main'];
 
+const escapePath = (p) => p.replace(/[/\\]/g, '[/\\\\]');
+
+config.maxWorkers = 2;
+
 config.resolver.blockList = [
   ...(config.resolver.blockList || []),
-  new RegExp(path.resolve(__dirname, 'dist').replace(/[/\\]/g, '[/\\\\]') + '.*'),
+  new RegExp(escapePath(path.resolve(__dirname, 'dist')) + '.*'),
+  new RegExp(escapePath(path.resolve(__dirname, '../backend')) + '.*'),
+  new RegExp(escapePath(path.resolve(__dirname, '../print-bridge')) + '.*'),
+  new RegExp(escapePath(path.resolve(__dirname, '../ai-service')) + '.*'),
+  new RegExp(escapePath(path.resolve(__dirname, '../packages/customer-display/node_modules')) + '.*'),
 ];
 
 module.exports = config;
