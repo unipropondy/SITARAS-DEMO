@@ -70,7 +70,14 @@ const getIncludedComboDishes = (item: any): string[] => {
   }
 
   if (!Array.isArray(sels) || sels.length === 0) {
-    const desc = item.Description || item.description || item.note || item.notes;
+    const isComboFlag = Boolean(
+      item?.isCombo === true || item?.isCombo === 1 || String(item?.isCombo) === "1" ||
+      item?.IsCombo === true || item?.IsCombo === 1 || String(item?.IsCombo) === "1" ||
+      item?.isGroupDish === true || item?.isGroupDish === 1 || String(item?.isGroupDish) === "1" ||
+      item?.IsGroupDish === true || item?.IsGroupDish === 1 || String(item?.IsGroupDish) === "1"
+    );
+    if (!isComboFlag) return [];
+    const desc = item.Description || item.description;
     if (desc && typeof desc === "string" && !desc.toLowerCase().includes("combo promotion")) {
       const parts = desc.split(/[\+\|•\n,]/).map((s: string) => s.trim().replace(/^[\-\*\•]\s*/, "")).filter(Boolean);
       if (parts.length > 0) return parts;
@@ -284,6 +291,7 @@ const OrderCard = React.memo(function OrderCard({ item, cardHeight, pulseAnim, g
       <View style={{ flex: 1 }}>
         <ScrollView
           style={[styles.itemsScroll, !cardHeight && { maxHeight: 400 }]}
+          contentContainerStyle={{ paddingBottom: 24 }}
           showsVerticalScrollIndicator={false}
           onContentSizeChange={(_, h) => { contentH.current = h; checkMore(); }}
           onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; checkMore(); }}
@@ -350,49 +358,59 @@ const OrderCard = React.memo(function OrderCard({ item, cardHeight, pulseAnim, g
                       <Text key={idx} style={styles.modifierText}>• {mod.ModifierName}</Text>
                     ))}
 
-                    {getIncludedComboDishes(i).map((dishName: string, dIdx: number) => (
-                      <Text
-                        key={`combo-dish-${dIdx}`}
-                        style={[
-                          styles.modifierText,
-                          {
-                            fontFamily: Fonts.bold,
-                            color: Theme.textSecondary || "#4B5563",
-                            fontSize: 13,
-                            marginTop: 1,
-                          },
-                        ]}
-                      >
-                        - {dishName}
-                      </Text>
-                    ))}
-                    {getComboChildDishes(i, item.orderId).map((child: ComboChildDish, dIdx: number) => {
-                      const isChildReady = child.status === "READY" || child.status === "SERVED";
-                      return (
-                        <View key={`combo-dish-${dIdx}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 2, marginLeft: 8 }}>
+                    {(() => {
+                      const noteNorm = String(i.note || i.Note || i.notes || i.Notes || i.remarks || i.Remarks || "").trim().toLowerCase();
+                      const comboChildren = getComboChildDishes(i, item.orderId).filter(
+                        (child: ComboChildDish) => !noteNorm || child.name.trim().toLowerCase() !== noteNorm
+                      );
+                      if (comboChildren.length > 0) {
+                        return comboChildren.map((child: ComboChildDish, dIdx: number) => {
+                          const isChildReady = child.status === "READY" || child.status === "SERVED";
+                          return (
+                            <View key={`combo-dish-${dIdx}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 2, marginLeft: 8 }}>
+                              <Text
+                                style={[
+                                  styles.modifierText,
+                                  {
+                                    fontFamily: Fonts.bold,
+                                    color: isChildReady ? Theme.success : Theme.textSecondary || "#4B5563",
+                                    fontSize: 13,
+                                    marginLeft: 0,
+                                    marginTop: 0,
+                                    textDecorationLine: isChildReady ? "line-through" : "none",
+                                  },
+                                ]}
+                              >
+                                - {child.name} ({child.qty}x)
+                              </Text>
+                              {isChildReady && (
+                                <View style={[styles.itemStatusBadge, { backgroundColor: Theme.success, paddingHorizontal: 4, paddingVertical: 1, height: 16 }]}>
+                                  <Text style={[styles.itemStatusText, { fontSize: 8 }]}>READY</Text>
+                                </View>
+                              )}
+                            </View>
+                          );
+                        });
+                      }
+                      return getIncludedComboDishes(i)
+                        .filter((dishName: string) => !noteNorm || dishName.trim().toLowerCase() !== noteNorm)
+                        .map((dishName: string, dIdx: number) => (
                           <Text
+                            key={`combo-dish-${dIdx}`}
                             style={[
                               styles.modifierText,
                               {
                                 fontFamily: Fonts.bold,
-                                color: isChildReady ? Theme.success : Theme.textSecondary || "#4B5563",
+                                color: Theme.textSecondary || "#4B5563",
                                 fontSize: 13,
-                                marginLeft: 0,
-                                marginTop: 0,
-                                textDecorationLine: isChildReady ? "line-through" : "none",
+                                marginTop: 1,
                               },
                             ]}
                           >
-                            - {child.name} ({child.qty}x)
+                            - {dishName}
                           </Text>
-                          {isChildReady && (
-                            <View style={[styles.itemStatusBadge, { backgroundColor: Theme.success, paddingHorizontal: 4, paddingVertical: 1, height: 16 }]}>
-                              <Text style={[styles.itemStatusText, { fontSize: 8 }]}>READY</Text>
-                            </View>
-                          )}
-                        </View>
-                      );
-                    })}
+                        ));
+                    })()}
 
                     {getTasteModifierText(i) ? (
                       <Text style={styles.modifierText}>{getTasteModifierText(i)}</Text>

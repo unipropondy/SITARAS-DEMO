@@ -59,9 +59,16 @@ export const getComboChildDishes = (item: any, parentOrderId: string): ComboChil
 
   const childStatuses = item.childStatuses || {};
 
-  // If sels is empty, fallback to Description split (e.g. "Burger + Fries + Pepsi" or "Burger • Fries • Pepsi")
+  // If sels is empty, only fallback to Description split for actual combo items (never treat kitchen notes as combo dishes)
   if (!Array.isArray(sels) || sels.length === 0) {
-    const desc = item.Description || item.description || item.note || item.notes;
+    const isComboFlag = Boolean(
+      item?.isCombo === true || item?.isCombo === 1 || String(item?.isCombo) === "1" ||
+      item?.IsCombo === true || item?.IsCombo === 1 || String(item?.IsCombo) === "1" ||
+      item?.isGroupDish === true || item?.isGroupDish === 1 || String(item?.isGroupDish) === "1" ||
+      item?.IsGroupDish === true || item?.IsGroupDish === 1 || String(item?.IsGroupDish) === "1"
+    );
+    if (!isComboFlag) return [];
+    const desc = item.Description || item.description;
     if (desc && typeof desc === "string" && !desc.toLowerCase().includes("combo promotion")) {
       const parts = desc.split(/[\+\|•\n,]/).map((s: string) => s.trim().replace(/^[\-\*\•]\s*/, "")).filter(Boolean);
       if (parts.length > 0) {
@@ -106,6 +113,10 @@ export const getComboChildDishes = (item: any, parentOrderId: string): ComboChil
       });
     }
   });
+  const noteNorm = String(item?.note || item?.Note || item?.notes || item?.Notes || item?.remarks || item?.Remarks || "").trim().toLowerCase();
+  if (noteNorm) {
+    return result.filter((c) => c.name.trim().toLowerCase() !== noteNorm);
+  }
   return result;
 };
 
